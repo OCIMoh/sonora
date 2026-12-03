@@ -1,0 +1,1941 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Sonora M-01 — Direct-Drive Reference Turntable</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap"
+  />
+  <style>
+    @font-face {
+      font-family: "Sentient";
+      src: url("./fonts/Sentient-Variable.woff2") format("woff2");
+      font-weight: 200 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Sentient";
+      src: url("./fonts/Sentient-VariableItalic.woff2") format("woff2");
+      font-weight: 200 700;
+      font-style: italic;
+      font-display: swap;
+    }
+
+    :root {
+      --void: #111010;
+      --slate: #191817;
+      --slate-2: #211f1d;
+      --copper: #C87D4B;
+      --copper-dim: rgba(200, 125, 75, 0.28);
+      --ivory: #EDE6DC;
+      --muted: rgba(237, 230, 220, 0.68);
+      --hairline: rgba(237, 230, 220, 0.14);
+
+      --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
+      --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+
+      --font-display: "Sentient", Georgia, serif;
+      --font-body: "Space Grotesk", system-ui, sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background: var(--void);
+    }
+
+    body {
+      background: var(--void);
+      color: var(--ivory);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    @media (pointer: fine) {
+      body.has-cursor,
+      body.has-cursor button,
+      body.has-cursor a {
+        cursor: none;
+      }
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: 0;
+      cursor: pointer;
+    }
+
+    button:focus-visible,
+    a:focus-visible,
+    input:focus-visible {
+      outline: 1px solid var(--copper);
+      outline-offset: 2px;
+    }
+
+    /* Custom Morphing Reticle Cursor */
+    .reticle {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 58px;
+      height: 58px;
+      margin: -29px 0 0 -29px;
+      border-radius: 999px;
+      border: 1px solid rgba(200, 125, 75, 0.55);
+      background: rgba(17, 16, 16, 0.38);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 90;
+      opacity: 0;
+      transition: opacity 220ms linear, width 260ms var(--ease-enter), height 260ms var(--ease-enter), margin 260ms var(--ease-enter), border-color 220ms linear, background-color 220ms linear;
+      will-change: transform;
+    }
+
+    .reticle.is-visible { opacity: 1; }
+    .reticle.is-pressed {
+      width: 44px;
+      height: 44px;
+      margin: -22px 0 0 -22px;
+      border-color: var(--copper);
+      background: rgba(200, 125, 75, 0.16);
+    }
+
+    .reticle-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      color: var(--ivory);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    @media (pointer: coarse) {
+      .reticle { display: none !important; }
+    }
+
+    /* ============================================================
+       UNIFIED STAGE: HERO -> IRIS PORTAL -> 3D HARDWARE ARC (360svh)
+    ============================================================ */
+    .stage-track {
+      position: relative;
+      height: 360svh;
+      background: var(--void);
+    }
+
+    .stage-pin {
+      position: sticky;
+      top: 0;
+      width: 100%;
+      height: 100svh;
+      min-height: 600px;
+      overflow: hidden;
+      background: var(--void);
+    }
+
+    .hero {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      overflow: hidden;
+      background: var(--void);
+    }
+
+    .hero-fallback {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 260ms linear;
+    }
+
+    .hero.no-gl .hero-fallback { opacity: 1; }
+
+    .hero-gl {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 2;
+      touch-action: pan-y;
+    }
+
+    .hero-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      pointer-events: none;
+      background:
+        linear-gradient(180deg, rgba(17, 16, 16, 0.78) 0%, rgba(17, 16, 16, 0) 24%),
+        radial-gradient(circle at 14% 86%, rgba(17, 16, 16, 0.82) 0%, transparent 46%),
+        radial-gradient(circle at 86% 86%, rgba(17, 16, 16, 0.76) 0%, transparent 40%);
+    }
+
+    .hero-ui {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .hero-mark {
+      position: absolute;
+      left: clamp(16px, 2.5vw, 40px);
+      top: clamp(24px, 3.8vh, 40px);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .hero-title {
+      position: absolute;
+      left: 0;
+      top: 0;
+      transform-origin: center center;
+      text-align: left;
+      will-change: transform, opacity;
+      font-family: var(--font-display);
+      font-size: clamp(38px, 4.6vw, 72px);
+      font-weight: 400;
+      line-height: 0.96;
+      letter-spacing: -0.03em;
+      color: var(--ivory);
+    }
+
+    .hero-em {
+      font-style: italic;
+      font-weight: 500;
+      color: var(--copper);
+    }
+
+    .hero-title .line { display: block; overflow: hidden; white-space: nowrap; padding-bottom: 0.06em; }
+    .hero-title .line > span { display: block; }
+
+    .hero-sub {
+      position: absolute;
+      left: clamp(16px, 2.5vw, 40px);
+      bottom: 36px;
+      max-width: 360px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .hero-scroll-cue {
+      position: absolute;
+      right: clamp(16px, 2.5vw, 40px);
+      bottom: 36px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* Hardware Dock (Top Right Vertical Stack) */
+    .hw-dock {
+      position: absolute;
+      top: clamp(20px, 3.5vh, 36px);
+      right: clamp(16px, 2.5vw, 40px);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+      padding: 6px;
+      background: rgba(25, 24, 23, 0.84);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--hairline);
+      pointer-events: auto;
+      z-index: 5;
+    }
+
+    .mode-btn {
+      position: relative;
+      z-index: 1;
+      height: 30px;
+      padding: 0 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      white-space: nowrap;
+      border: 1px solid var(--hairline);
+      background: var(--void);
+      transition: color 200ms linear, border-color 200ms linear, background-color 200ms linear;
+    }
+
+    .mode-btn[aria-pressed="true"] {
+      color: var(--ivory);
+      border-color: var(--copper);
+      background: rgba(200, 125, 75, 0.16);
+    }
+
+    /* ============================================================
+       BAND 3: 3D HARDWARE ARC + ARCHITECTURAL CALLOUT PINS (IRIS PORTAL)
+    ============================================================ */
+    .eng-pin {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      overflow: hidden;
+      background: var(--void);
+      clip-path: circle(0% at 50% 50%);
+      pointer-events: none;
+    }
+
+    .eng-bg-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.34;
+      transform: scale(1.04);
+      pointer-events: none;
+      transition: transform 240ms ease-out;
+    }
+
+    .eng-bg-scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 54%, rgba(17, 16, 16, 0.25) 0%, rgba(17, 16, 16, 0.88) 76%),
+        linear-gradient(180deg, rgba(17, 16, 16, 0.88) 0%, transparent 28%, rgba(17, 16, 16, 0.92) 100%);
+    }
+
+    .eng-head {
+      position: absolute;
+      top: clamp(28px, 4.5vh, 52px);
+      left: clamp(16px, 3vw, 48px);
+      right: clamp(16px, 3vw, 48px);
+      z-index: 6;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+      pointer-events: none;
+    }
+
+    .eng-eye {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--copper);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .eng-title-mask {
+      overflow: hidden;
+    }
+
+    .eng-title {
+      font-family: var(--font-display);
+      font-size: clamp(24px, 2.8vw, 42px);
+      font-weight: 700;
+      line-height: 1.02;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      color: var(--ivory);
+    }
+
+    .eng-desc {
+      margin-top: 10px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 44ch;
+    }
+
+    .arc-dots {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+      padding-top: 4px;
+    }
+
+    .arc-dot {
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--hairline);
+      background: rgba(25, 24, 23, 0.72);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      transition: border-color 200ms linear, color 200ms linear, background-color 200ms linear;
+    }
+
+    .arc-dot[aria-pressed="true"] {
+      border-color: var(--copper);
+      color: var(--ivory);
+      background: rgba(200, 125, 75, 0.18);
+    }
+
+    .arc-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 1200px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .arc-card {
+      position: absolute;
+      width: clamp(210px, 26vw, 350px);
+      aspect-ratio: 1 / 1;
+      background: var(--slate);
+      border: 1px solid var(--hairline);
+      box-shadow: 0 32px 70px rgba(0, 0, 0, 0.75);
+      overflow: hidden;
+      pointer-events: auto;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+      transition: border-color 240ms linear;
+    }
+
+    .arc-card.is-active {
+      border-color: var(--copper);
+    }
+
+    .arc-card-img {
+      position: absolute;
+      inset: 0;
+      background-image: url("./assets/sonora-sheet-2x2.jpg");
+      background-size: 200.8% 200.8%;
+      background-repeat: no-repeat;
+      transition: transform 600ms var(--ease-enter);
+    }
+
+    .arc-card[data-idx="0"] .arc-card-img { background-position: 0% 0%; }
+    .arc-card[data-idx="1"] .arc-card-img { background-position: 100% 0%; }
+    .arc-card[data-idx="2"] .arc-card-img { background-position: 0% 100%; }
+    .arc-card[data-idx="3"] .arc-card-img { background-position: 100% 100%; }
+
+    .arc-card.is-active:hover .arc-card-img {
+      transform: scale(1.06);
+    }
+
+    .arc-card-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(110deg, transparent 32%, rgba(237, 230, 220, 0.2) 50%, transparent 68%);
+      transform: translateX(-115%);
+    }
+
+    .arc-card-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, transparent 48%, rgba(17, 16, 16, 0.92) 100%);
+      pointer-events: none;
+    }
+
+    .arc-card-meta {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+      pointer-events: none;
+    }
+
+    .arc-card-k {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--copper);
+      text-transform: uppercase;
+    }
+
+    .arc-card-v {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--ivory);
+      margin-top: 3px;
+    }
+
+    /* Architectural Callout Pins */
+    .callouts {
+      position: absolute;
+      left: clamp(16px, 3vw, 48px);
+      right: clamp(16px, 3vw, 48px);
+      bottom: clamp(24px, 4vh, 42px);
+      z-index: 6;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+      pointer-events: none;
+    }
+
+    .callout-pin {
+      position: relative;
+      padding-top: 12px;
+    }
+
+    .callout-line {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, var(--copper) 0%, var(--hairline) 65%);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    .callout-pin.is-drawn .callout-line {
+      transform: scaleX(1);
+      transition: transform 620ms var(--ease-enter);
+    }
+
+    .callout-k {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      color: var(--copper);
+      text-transform: uppercase;
+    }
+
+    .callout-v {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      color: var(--ivory);
+      margin-top: 4px;
+    }
+
+    /* ============================================================
+       BAND 5: FINISH-REACTIVE CHASSIS PLATE CONFIGURATOR & FOOTER
+    ============================================================ */
+    .reserve-stage {
+      position: relative;
+      z-index: 6;
+      margin-top: -100svh;
+      border-top: 1px solid var(--hairline);
+      background: var(--void);
+      overflow: hidden;
+      will-change: clip-path;
+    }
+
+    .reserve-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.28;
+      transform: scale(1.04);
+      transition: transform 280ms ease-out, filter 650ms var(--ease-enter);
+      pointer-events: none;
+    }
+
+    .reserve-stage[data-finish="copper"] .reserve-bg {
+      filter: sepia(0.35) saturate(1.45) brightness(0.95);
+    }
+
+    .reserve-warmth {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 68% 48%, rgba(200, 125, 75, 0.28) 0%, rgba(200, 125, 75, 0.06) 44%, transparent 72%);
+      transition: opacity 650ms var(--ease-enter);
+    }
+
+    .reserve-stage[data-finish="copper"] .reserve-warmth {
+      opacity: 1;
+    }
+
+    .reserve-scrim {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        linear-gradient(90deg, rgba(17, 16, 16, 0.92) 0%, rgba(17, 16, 16, 0.68) 52%, rgba(17, 16, 16, 0.88) 100%),
+        linear-gradient(180deg, rgba(17, 16, 16, 0.84) 0%, transparent 25%, rgba(17, 16, 16, 0.92) 100%);
+    }
+
+    .reserve-band {
+      position: relative;
+      z-index: 2;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: clamp(72px, 9vw, 136px) clamp(16px, 3vw, 48px);
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: clamp(32px, 5vw, 80px);
+      align-items: center;
+    }
+
+    .reserve-eye {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: var(--copper);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+
+    .reserve-title {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 3.4vw, 50px);
+      font-weight: 700;
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .reserve-copy {
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--muted);
+      max-width: 42ch;
+    }
+
+    .chassis-plate {
+      position: relative;
+      background: linear-gradient(155deg, rgba(28, 26, 24, 0.94), rgba(18, 17, 16, 0.96));
+      border: 1px solid var(--hairline);
+      padding: clamp(24px, 3.5vw, 38px);
+      box-shadow: 0 32px 72px rgba(0, 0, 0, 0.72);
+      overflow: hidden;
+      transition: border-color 500ms var(--ease-enter);
+    }
+
+    .reserve-stage[data-finish="copper"] .chassis-plate,
+    .chassis-plate.is-stamped {
+      border-color: var(--copper-dim);
+    }
+
+    .plate-corner {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-color: var(--copper-dim);
+      border-style: solid;
+      pointer-events: none;
+    }
+
+    .plate-corner.tl { top: 10px; left: 10px; border-width: 1px 0 0 1px; }
+    .plate-corner.tr { top: 10px; right: 10px; border-width: 1px 1px 0 0; }
+    .plate-corner.bl { bottom: 10px; left: 10px; border-width: 0 0 1px 1px; }
+    .plate-corner.br { bottom: 10px; right: 10px; border-width: 0 1px 1px 0; }
+
+    .plate-sheen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(110deg, transparent 30%, rgba(200, 125, 75, 0.24) 50%, transparent 70%);
+      transform: translateX(-115%);
+    }
+
+    .plate-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--hairline);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .plate-stamp {
+      color: var(--copper);
+      font-weight: 500;
+    }
+
+    .field-lbl {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .finish-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      background: var(--void);
+      border: 1px solid var(--hairline);
+      margin-bottom: 24px;
+    }
+
+    .finish-slider {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
+      height: calc(100% - 6px);
+      background: rgba(200, 125, 75, 0.16);
+      border: 1px solid var(--copper);
+      transition: transform 420ms var(--ease-enter);
+      pointer-events: none;
+    }
+
+    .reserve-stage[data-finish="copper"] .finish-slider {
+      transform: translateX(100%);
+    }
+
+    .finish-btn {
+      position: relative;
+      z-index: 1;
+      height: 38px;
+      font-size: 13px;
+      color: var(--muted);
+      transition: color 200ms linear;
+    }
+
+    .finish-btn[aria-pressed="true"] {
+      color: var(--ivory);
+    }
+
+    .email-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 2px;
+      border: 0;
+      border-bottom: 1px solid var(--hairline);
+      background: transparent;
+      color: var(--ivory);
+      font-family: var(--font-body);
+      font-size: 15px;
+      margin-bottom: 24px;
+      transition: border-color 220ms linear;
+    }
+
+    .email-input:focus {
+      outline: none;
+      border-bottom-color: var(--copper);
+    }
+
+    .submit-btn {
+      width: 100%;
+      height: 46px;
+      border: 1px solid var(--copper);
+      background: rgba(200, 125, 75, 0.16);
+      color: var(--ivory);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transition: background-color 220ms linear;
+    }
+
+    .submit-btn:hover { background: rgba(200, 125, 75, 0.28); }
+
+    .form-status {
+      margin-top: 14px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--copper);
+      min-height: 18px;
+    }
+
+    .footer {
+      position: relative;
+      z-index: 2;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 24px clamp(16px, 3vw, 48px) 36px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* Scroll Reveal Utility */
+    .reveal {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 700ms var(--ease-enter), transform 700ms var(--ease-enter);
+    }
+
+    .reveal.is-in {
+      opacity: 1;
+      transform: none;
+    }
+
+    @media (max-width: 920px) {
+      .reserve-band {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .hero-title {
+        left: 20px;
+        top: auto;
+        bottom: 82px;
+        transform: none;
+        font-size: 34px;
+      }
+      .hero-title .line { padding-bottom: 0.06em; }
+      .hero-sub { bottom: 30px; font-size: 12.5px; max-width: calc(100% - 96px); }
+      .hero-scroll-cue { bottom: 30px; font-size: 9.5px; }
+
+      .hw-dock {
+        top: 16px;
+        right: 16px;
+        left: auto;
+        bottom: auto;
+        transform: none;
+        gap: 5px;
+      }
+
+      .mode-btn { padding: 0 10px; font-size: 10px; height: 28px; }
+      .eng-head { flex-direction: column; gap: 12px; }
+      .eng-desc { font-size: 12.5px; }
+      .arc-card { width: min(64vw, 240px); }
+      .callouts { grid-template-columns: 1fr; gap: 10px; bottom: 16px; }
+      .callout-pin { padding-top: 8px; }
+      .callout-v { font-size: 11.5px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .reveal { opacity: 1; transform: none; }
+      .stage-track, .stage-pin { height: auto; position: relative; }
+      .hero { position: relative; height: 100svh; }
+      .eng-pin {
+        position: relative;
+        height: auto;
+        min-height: 100svh;
+        clip-path: none !important;
+        pointer-events: auto !important;
+        padding: 40px 0 48px;
+      }
+      .eng-head { position: relative; top: auto; left: auto; right: auto; padding: 0 24px; }
+      .arc-stage {
+        position: relative;
+        inset: auto;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        max-width: 720px;
+        margin: 32px auto;
+        padding: 0 24px;
+      }
+      .arc-card { position: relative; width: 100%; transform: none !important; opacity: 1 !important; }
+      .callouts { position: relative; left: auto; right: auto; bottom: auto; padding: 0 24px; }
+      .reserve-stage { margin-top: 0 !important; clip-path: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="reticle" id="reticle" aria-hidden="true">
+    <span class="reticle-label" id="reticleLabel">INSPECT</span>
+  </div>
+
+  <!-- UNIFIED STAGE: HERO -> IRIS PORTAL -> 3D HARDWARE ARC -->
+  <div class="stage-track" id="stageTrack">
+    <div class="stage-pin">
+      <section class="hero" id="hero" data-cursor="INSPECT">
+        <img class="hero-fallback" src="./assets/sonora-hero-topdown-clean.jpg" alt="Sonora M-01 overhead turntable" />
+        <canvas class="hero-gl" id="heroGl" aria-label="Interactive spinning platter and sapphire inspection lens"></canvas>
+        <div class="hero-scrim" aria-hidden="true"></div>
+
+        <div class="hero-ui">
+          <span class="hero-mark">SONORA · M-01</span>
+          <h1 class="hero-title" id="heroTitle">
+            <span class="line"><span>Machined mass.</span></span>
+            <span class="line"><span><em class="hero-em">Zero</em> resonance.</span></span>
+          </h1>
+          <p class="hero-sub">
+            Click platter or arm to cue · Hover to inspect
+          </p>
+          <span class="hero-scroll-cue" id="scrollCue">SCROLL ↓</span>
+
+          <div class="hw-dock" id="hwDock" role="group" aria-label="Turntable transport and inspection controls" data-cursor="CONTROLS">
+            <button class="mode-btn" id="xrayModeBtn" type="button" aria-pressed="false">Full X-Ray</button>
+            <button class="mode-btn" id="armCueBtn" type="button" aria-pressed="false">Cue Arm</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="eng-pin" id="engineering" aria-label="Hardware Subsystems">
+      <img class="eng-bg-img" id="engBgImg" src="./assets/sonora-section2-angle.jpg" alt="" aria-hidden="true" />
+      <div class="eng-bg-scrim" aria-hidden="true"></div>
+
+      <div class="eng-head">
+        <div>
+          <p class="eng-eye" id="engEye">01 / SIGNAL CHAIN</p>
+          <div class="eng-title-mask">
+            <h2 class="eng-title" id="engTitle">ABEC-9 Ceramic Gimbal</h2>
+          </div>
+          <p class="eng-desc" id="engDesc">
+            Dual-axis ceramic hybrid bearings in a machined 6061-T6 yoke keep tracking error below 0.008° to the inner groove.
+          </p>
+        </div>
+        <div class="arc-dots" role="group" aria-label="Select subsystem">
+          <button class="arc-dot" type="button" data-idx="0" aria-pressed="true">01</button>
+          <button class="arc-dot" type="button" data-idx="1" aria-pressed="false">02</button>
+          <button class="arc-dot" type="button" data-idx="2" aria-pressed="false">03</button>
+          <button class="arc-dot" type="button" data-idx="3" aria-pressed="false">04</button>
+        </div>
+      </div>
+
+      <div class="arc-stage" id="arcStage" data-cursor="EXPLORE">
+        <button class="arc-card is-active" type="button" data-idx="0">
+          <span class="arc-card-img" aria-hidden="true"></span>
+          <span class="arc-card-sheen" aria-hidden="true"></span>
+          <span class="arc-card-scrim" aria-hidden="true"></span>
+          <span class="arc-card-meta">
+            <span class="arc-card-k">01 · GIMBAL</span>
+            <span class="arc-card-v">ABEC-9 ceramic pivot</span>
+          </span>
+        </button>
+
+        <button class="arc-card" type="button" data-idx="1">
+          <span class="arc-card-img" aria-hidden="true"></span>
+          <span class="arc-card-sheen" aria-hidden="true"></span>
+          <span class="arc-card-scrim" aria-hidden="true"></span>
+          <span class="arc-card-meta">
+            <span class="arc-card-k">02 · STABILIZER</span>
+            <span class="arc-card-v">680g C11000 copper puck</span>
+          </span>
+        </button>
+
+        <button class="arc-card" type="button" data-idx="2">
+          <span class="arc-card-img" aria-hidden="true"></span>
+          <span class="arc-card-sheen" aria-hidden="true"></span>
+          <span class="arc-card-scrim" aria-hidden="true"></span>
+          <span class="arc-card-meta">
+            <span class="arc-card-k">03 · ENCODER</span>
+            <span class="arc-card-v">4096-pulse optical dial</span>
+          </span>
+        </button>
+
+        <button class="arc-card" type="button" data-idx="3">
+          <span class="arc-card-img" aria-hidden="true"></span>
+          <span class="arc-card-sheen" aria-hidden="true"></span>
+          <span class="arc-card-scrim" aria-hidden="true"></span>
+          <span class="arc-card-meta">
+            <span class="arc-card-k">04 · PREAMP</span>
+            <span class="arc-card-v">Class-A dual-triode stage</span>
+          </span>
+        </button>
+      </div>
+
+      <div class="callouts" id="callouts">
+        <div class="callout-pin is-drawn">
+          <div class="callout-line"></div>
+          <span class="callout-k">01 // TRACKING</span>
+          <span class="callout-v">0.008° MAX ERROR</span>
+        </div>
+        <div class="callout-pin is-drawn">
+          <div class="callout-line"></div>
+          <span class="callout-k">02 // BEARING</span>
+          <span class="callout-v">ABEC-9 Si3N4</span>
+        </div>
+        <div class="callout-pin is-drawn">
+          <div class="callout-line"></div>
+          <span class="callout-k">03 // CHASSIS</span>
+          <span class="callout-v">6061-T6 YOKE</span>
+        </div>
+      </div>
+    </section>
+    </div>
+  </div>
+
+  <!-- BAND 5: FINISH-REACTIVE CHASSIS PLATE CONFIGURATOR & FOOTER -->
+  <div class="reserve-stage" id="reserveStage" data-finish="black">
+    <img class="reserve-bg" id="reserveBg" src="./assets/sonora-section2-angle.jpg" alt="" aria-hidden="true" />
+    <div class="reserve-warmth" aria-hidden="true"></div>
+    <div class="reserve-scrim" aria-hidden="true"></div>
+
+    <section class="reserve-band reveal" id="reserve" aria-label="Reserve Sonora M-01">
+      <div>
+        <p class="reserve-eye">BUILD ALLOCATION · M-01</p>
+        <h2 class="reserve-title">Reserve an M-01</h2>
+        <p class="reserve-copy">
+          Machined to order in numbered batches. Choose your plinth finish and leave an email for the next production window.
+        </p>
+      </div>
+
+      <form class="chassis-plate" id="reserveForm">
+        <span class="plate-corner tl" aria-hidden="true"></span>
+        <span class="plate-corner tr" aria-hidden="true"></span>
+        <span class="plate-corner bl" aria-hidden="true"></span>
+        <span class="plate-corner br" aria-hidden="true"></span>
+        <div class="plate-sheen" id="plateSheen" aria-hidden="true"></div>
+
+        <div class="plate-head">
+          <span>SONORA M-01 · MADE TO ORDER</span>
+          <span class="plate-stamp" id="plateStamp">ANODIZED BLACK</span>
+        </div>
+
+        <span class="field-lbl">Plinth Finish</span>
+        <div class="finish-row">
+          <div class="finish-slider" aria-hidden="true"></div>
+          <button class="finish-btn" type="button" data-finish="black" aria-pressed="true">Anodized Black</button>
+          <button class="finish-btn" type="button" data-finish="copper" aria-pressed="false">Brushed Copper</button>
+        </div>
+
+        <label class="field-lbl" for="reserveEmail">Email</label>
+        <input class="email-input" id="reserveEmail" type="email" required placeholder="you@domain.com" autocomplete="email" />
+        <button class="submit-btn" type="submit" data-cursor="RESERVE">Request Allocation</button>
+        <p class="form-status" id="formStatus" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <footer class="footer">
+      <span>© 2026 SONORA AUDIO LABS</span>
+      <span>M-01 DIRECT-DRIVE · 0.015% WRMS</span>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const EASE_ENTER = "cubic-bezier(0.16, 1, 0.3, 1)";
+      const EASE_EXIT = "cubic-bezier(0.7, 0, 0.84, 0)";
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* ---------------------------------------------------------
+         Custom Morphing Reticle Cursor
+      --------------------------------------------------------- */
+      const reticle = document.getElementById("reticle");
+      const reticleLabel = document.getElementById("reticleLabel");
+      const finePointer = window.matchMedia("(pointer: fine)").matches;
+      const curPos = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 };
+      const tgtPos = { x: curPos.x, y: curPos.y };
+
+      if (finePointer && !reducedMotion) {
+        document.body.classList.add("has-cursor");
+        window.addEventListener("pointermove", (e) => {
+          tgtPos.x = e.clientX;
+          tgtPos.y = e.clientY;
+          reticle.classList.add("is-visible");
+          const target = e.target && e.target.closest ? e.target.closest("[data-cursor]") : null;
+          reticleLabel.textContent = target ? target.getAttribute("data-cursor") : "M-01";
+        });
+        window.addEventListener("pointerdown", () => reticle.classList.add("is-pressed"));
+        window.addEventListener("pointerup", () => reticle.classList.remove("is-pressed"));
+        document.addEventListener("mouseleave", () => reticle.classList.remove("is-visible"));
+
+        (function tickCursor() {
+          curPos.x += (tgtPos.x - curPos.x) * 0.24;
+          curPos.y += (tgtPos.y - curPos.y) * 0.24;
+          reticle.style.transform = `translate3d(${curPos.x.toFixed(1)}px, ${curPos.y.toFixed(1)}px, 0)`;
+          requestAnimationFrame(tickCursor);
+        })();
+      }
+
+      /* ---------------------------------------------------------
+         BAND 1: WebGL1 Spinning Platter + Sapphire Refraction Lens
+      --------------------------------------------------------- */
+      const hero = document.getElementById("hero");
+      const canvas = document.getElementById("heroGl");
+      const xrayModeBtn = document.getElementById("xrayModeBtn");
+      const armCueBtn = document.getElementById("armCueBtn");
+
+      const VS_SRC = `
+        attribute vec2 aPos;
+        varying vec2 vUv;
+        void main() {
+          vUv = aPos * 0.5 + 0.5;
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+
+      const FS_SRC = `
+        precision highp float;
+        varying vec2 vUv;
+
+        uniform sampler2D uOuter;
+        uniform sampler2D uSchematic;
+        uniform sampler2D uArmOuter;
+        uniform sampler2D uArmCad;
+        uniform vec2 uRes;
+        uniform vec2 uLens;
+        uniform float uRadius;
+        uniform float uAngle;
+        uniform float uRpmNorm;
+        uniform float uXrayMix;
+        uniform float uScroll;
+        uniform float uArmAngle;
+        uniform float uIntro;
+        uniform float uTitleCenter;
+        uniform float uTime;
+
+        const float IMG_ASPECT = 1376.0 / 768.0;
+        const vec2 SPINDLE_UV = vec2(0.500, 0.500);
+        const float PLATTER_RAD = 0.422;
+        const vec2 PIVOT_UV = vec2(0.805, 0.775);
+
+        vec2 coverUv(vec2 pCoord) {
+          float screenAspect = uRes.x / max(uRes.y, 1.0);
+          vec2 uv = pCoord / vec2(screenAspect, 1.0) + 0.5;
+          vec2 scale = (screenAspect > IMG_ASPECT)
+            ? vec2(1.0, IMG_ASPECT / screenAspect)
+            : vec2(screenAspect / IMG_ASPECT, 1.0);
+          return (uv - 0.5) * scale + 0.5;
+        }
+
+        vec2 rotatePlatterUv(vec2 uv, float angle) {
+          vec2 d = vec2((uv.x - SPINDLE_UV.x) * IMG_ASPECT, uv.y - SPINDLE_UV.y);
+          float dist = length(d);
+          float mask = 1.0 - smoothstep(PLATTER_RAD - 0.008, PLATTER_RAD + 0.004, dist);
+          float c = cos(angle * mask);
+          float s = sin(angle * mask);
+          vec2 rot = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+          return vec2(rot.x / IMG_ASPECT + SPINDLE_UV.x, rot.y + SPINDLE_UV.y);
+        }
+
+        vec2 rotatePivotUv(vec2 uv, float angle) {
+          vec2 d = vec2((uv.x - PIVOT_UV.x) * IMG_ASPECT, uv.y - PIVOT_UV.y);
+          float c = cos(angle);
+          float s = sin(angle);
+          vec2 rot = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
+          return vec2(rot.x / IMG_ASPECT + PIVOT_UV.x, rot.y + PIVOT_UV.y);
+        }
+
+        vec3 sampleSyncedSchem(vec2 spinUv, vec2 staticUv) {
+          vec3 col = texture2D(uSchematic, spinUv).rgb;
+          vec2 armUv = rotatePivotUv(staticUv, -uArmAngle);
+          vec4 armCad = texture2D(uArmCad, armUv);
+          return mix(col, armCad.rgb, armCad.a);
+        }
+
+        void main() {
+          float screenAspect = uRes.x / max(uRes.y, 1.0);
+          float introInv = 1.0 - uIntro;
+          float introScale = 1.0 / (1.0 + introInv * 0.22);
+          vec2 introOffset = vec2(-0.34, -0.22) * introInv;
+          float scrollScale = 1.0 - uScroll * 0.16;
+          vec2 p = (vUv - 0.5) * vec2(screenAspect, 1.0) * scrollScale * introScale + introOffset;
+
+          vec2 baseUv = coverUv(p);
+          float effAngle = uAngle + introInv * 0.78;
+          vec2 spinUv = rotatePlatterUv(baseUv, effAngle);
+          vec3 outerCol = texture2D(uOuter, spinUv).rgb;
+          vec3 fullSchem = sampleSyncedSchem(spinUv, baseUv);
+
+          vec3 baseLayer = mix(outerCol, fullSchem, uXrayMix);
+
+          // Stroboscope copper tick ring along platter edge
+          vec2 dSpindle = vec2((baseUv.x - SPINDLE_UV.x) * IMG_ASPECT, baseUv.y - SPINDLE_UV.y);
+          float rSpindle = length(dSpindle);
+          float strobeBand = smoothstep(PLATTER_RAD - 0.018, PLATTER_RAD - 0.012, rSpindle)
+                           * (1.0 - smoothstep(PLATTER_RAD - 0.005, PLATTER_RAD, rSpindle));
+          float ang = atan(dSpindle.y, dSpindle.x) + effAngle;
+          float ticks = smoothstep(0.55, 0.9, sin(ang * 72.0));
+          baseLayer += vec3(0.784, 0.490, 0.294) * strobeBand * ticks * (0.25 + 0.55 * uRpmNorm);
+
+          // Sapphire refraction lens (collapses smoothly on scroll out)
+          float effRad = uRadius * (1.0 - smoothstep(0.0, 0.72, uScroll));
+          float dist = length(p - uLens);
+          float rad = max(effRad, 1e-4);
+          float r = dist / rad;
+          vec2 dir = normalize((p - uLens) + 1e-5);
+
+          vec3 rgb = baseLayer;
+          float activeLens = step(0.001, effRad) * (1.0 - smoothstep(0.0, 0.35, uXrayMix));
+
+          if (r < 1.0 && activeLens > 0.05) {
+            float bevel = pow(r, 2.6);
+            float mag = 1.0 - 0.22 * (1.0 - r * r);
+            vec2 refracted = uLens + (p - uLens) * mag;
+
+            vec2 staticR = coverUv(refracted + dir * 0.0075 * bevel);
+            vec2 staticG = coverUv(refracted);
+            vec2 staticB = coverUv(refracted - dir * 0.0075 * bevel);
+
+            vec2 uvR = rotatePlatterUv(staticR, effAngle);
+            vec2 uvG = rotatePlatterUv(staticG, effAngle);
+            vec2 uvB = rotatePlatterUv(staticB, effAngle);
+
+            vec3 innerCol = vec3(
+              sampleSyncedSchem(uvR, staticR).r,
+              sampleSyncedSchem(uvG, staticG).g,
+              sampleSyncedSchem(uvB, staticB).b
+            );
+            float edgeRefl = smoothstep(0.72, 1.0, r) * 0.12;
+            vec3 lensMix = mix(innerCol, outerCol, edgeRefl);
+            float innerSheen = smoothstep(0.78, 0.97, r) * max(0.0, dot(dir, normalize(vec2(-0.7, 0.7))));
+            lensMix += vec3(0.93, 0.90, 0.86) * innerSheen * 0.08;
+            rgb = mix(baseLayer, lensMix, activeLens);
+          } else if (activeLens > 0.05) {
+            float shadow = 0.26 * (1.0 - smoothstep(1.0, 1.13, r)) * activeLens;
+            rgb *= (1.0 - shadow);
+          }
+
+          float rim = smoothstep(0.91, 0.99, r) * (1.0 - smoothstep(0.99, 1.015, r));
+          float spec = 0.45 + 0.55 * max(0.0, dot(dir, normalize(vec2(-0.7, 0.7) + uLens * 0.35)));
+          rgb += vec3(0.784, 0.490, 0.294) * rim * spec * 1.15 * smoothstep(0.0, 0.02, effRad) * activeLens;
+
+          // Full X-Ray mode: copper CAD spotlight + coordinate crosshair probe (replaces glass lens)
+          float xrayProbe = smoothstep(0.25, 0.95, uXrayMix) * (1.0 - uScroll);
+          if (xrayProbe > 0.01) {
+            float spot = exp(-dist * dist * 16.0);
+            float crossX = (1.0 - smoothstep(0.0008, 0.0022, abs(p.y - uLens.y))) * smoothstep(0.22, 0.04, abs(p.x - uLens.x));
+            float crossY = (1.0 - smoothstep(0.0008, 0.0022, abs(p.x - uLens.x))) * smoothstep(0.22, 0.04, abs(p.y - uLens.y));
+            rgb += rgb * spot * 0.42 * xrayProbe;
+            rgb += vec3(0.784, 0.490, 0.294) * max(crossX, crossY) * 0.35 * xrayProbe;
+          }
+
+          // Receding plane dim + smooth intro fade-in from obsidian
+          rgb = mix(vec3(0.067, 0.063, 0.063), rgb, smoothstep(0.0, 0.18, uIntro));
+          rgb = mix(rgb, vec3(0.067, 0.063, 0.063), uScroll * 0.56);
+
+          // Isolated transparent outer tonearm pivoting around circular gimbal center
+          vec2 shadowUv = rotatePivotUv(baseUv + vec2(-0.009, 0.011), -uArmAngle);
+          float armShad = texture2D(uArmOuter, shadowUv).a * (1.0 - uXrayMix);
+          rgb *= (1.0 - armShad * 0.32);
+
+          vec2 armUv = rotatePivotUv(baseUv, -uArmAngle);
+          vec4 armOuter = texture2D(uArmOuter, armUv);
+          float underLens = (r < 1.0 && activeLens > 0.05) ? 0.0 : 1.0;
+          rgb = mix(rgb, armOuter.rgb, armOuter.a * (1.0 - uScroll * 0.56) * (1.0 - uXrayMix) * underLens);
+
+          // Soft obsidian halo behind the centered hero title so typography reads cleanly in front of the disc
+          if (uTitleCenter > 0.001) {
+            vec2 pCenter = (vUv - 0.5) * vec2(screenAspect, 1.0);
+            float halo = exp(-dot(pCenter, pCenter) * 4.2);
+            rgb = mix(rgb, vec3(0.067, 0.063, 0.063), uTitleCenter * (0.20 + 0.42 * halo));
+          }
+
+          float grain = (fract(sin(dot(vUv * uRes + uTime * 60.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.015;
+          gl_FragColor = vec4(clamp(rgb + grain, 0.0, 1.0), 1.0);
+        }
+      `;
+
+      let gl = null;
+      let uResLoc, uLensLoc, uRadiusLoc, uAngleLoc, uRpmNormLoc, uXrayMixLoc, uScrollLoc, uArmAngleLoc, uIntroLoc, uTitleCenterLoc, uTimeLoc;
+      let heroScroll = 0;
+      let introStart = 0;
+      let introProg = 1;
+      let titleCenterVal = 0;
+      let glReady = false;
+      let rafId = 0;
+      let heroInViewport = true;
+      let irisFullyOpen = false;
+      let heroVisible = true;
+
+      const curLens = { x: -0.18, y: 0.06 };
+      const tgtLens = { x: 0, y: 0 };
+      const velLens = { x: 0, y: 0 };
+      let pointerActive = false;
+      let pointerDown = false;
+      let curRadius = 0.0;
+
+      let targetRpm = 0;
+      let currentRpm = 0;
+      let platterAngle = 0;
+      let targetXray = 0;
+      let currentXray = 0;
+      let armCued = false;
+      let targetArmAngle = 0;
+      let currentArmAngle = 0;
+      let lastNow = performance.now();
+
+      xrayModeBtn.addEventListener("click", () => {
+        const next = xrayModeBtn.getAttribute("aria-pressed") !== "true";
+        xrayModeBtn.setAttribute("aria-pressed", String(next));
+        targetXray = next ? 1 : 0;
+        if (finePointer && !reducedMotion) {
+          hero.setAttribute("data-cursor", next ? "CAD PROBE" : "INSPECT");
+        }
+      });
+
+      let armAutoCued = false;
+
+      function setArmCued(cued) {
+        armCued = Boolean(cued);
+        targetArmAngle = armCued ? -0.60 : 0;
+        targetRpm = armCued ? 33.3 : 0;
+        armCueBtn.setAttribute("aria-pressed", String(armCued));
+        armCueBtn.textContent = armCued ? "Park Arm" : "Cue Arm";
+      }
+
+      function toggleArm() {
+        armAutoCued = true;
+        setArmCued(!armCued);
+      }
+
+      armCueBtn.addEventListener("click", toggleArm);
+
+      function compileShader(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+      }
+
+      function loadTexture(url, unit) {
+        return new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => {
+            const tex = gl.createTexture();
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+            resolve();
+          };
+          img.onerror = reject;
+          img.src = url;
+        });
+      }
+
+      function resizeHeroCanvas() {
+        if (!gl) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        const w = Math.max(1, Math.floor(canvas.clientWidth * dpr));
+        const h = Math.max(1, Math.floor(canvas.clientHeight * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+      }
+
+      function renderHero(now) {
+        rafId = 0;
+        if (!glReady || !heroVisible || document.hidden || reducedMotion) return;
+
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) * 0.001));
+        lastNow = now;
+
+        currentRpm += (targetRpm - currentRpm) * 0.06;
+        const omega = (currentRpm / 33.3) * 1.45;
+        platterAngle = (platterAngle + omega * dt) % (Math.PI * 200);
+        currentXray += (targetXray - currentXray) * 0.12;
+        currentArmAngle += (targetArmAngle - currentArmAngle) * 0.085;
+
+        if (introStart > 0 && introProg < 1) {
+          const rawIntro = Math.min(1, Math.max(0, (now - introStart - 120) / 1450));
+          introProg = rawIntro < 0.5
+            ? 4 * rawIntro * rawIntro * rawIntro
+            : 1 - Math.pow(-2 * rawIntro + 2, 3) / 2;
+        }
+
+        if (!pointerActive) {
+          if (introProg < 1) {
+            tgtLens.x = -0.22 * (1 - introProg);
+            tgtLens.y = 0.08 * (1 - introProg);
+          } else {
+            const t = now * 0.0009;
+            tgtLens.x = Math.cos(t) * 0.016;
+            tgtLens.y = Math.sin(t * 1.3) * 0.012;
+          }
+        }
+
+        velLens.x = (velLens.x + (tgtLens.x - curLens.x) * 0.14) * 0.78;
+        velLens.y = (velLens.y + (tgtLens.y - curLens.y) * 0.14) * 0.78;
+        curLens.x += velLens.x;
+        curLens.y += velLens.y;
+
+        const desiredRad = (pointerDown ? 0.255 : 0.215) * introProg;
+        curRadius += (desiredRad - curRadius) * 0.16;
+
+        resizeHeroCanvas();
+        gl.uniform2f(uResLoc, canvas.width, canvas.height);
+        gl.uniform2f(uLensLoc, curLens.x, curLens.y);
+        gl.uniform1f(uRadiusLoc, curRadius);
+        gl.uniform1f(uAngleLoc, platterAngle);
+        gl.uniform1f(uRpmNormLoc, Math.min(1, currentRpm / 33.3));
+        gl.uniform1f(uXrayMixLoc, currentXray);
+        gl.uniform1f(uScrollLoc, heroScroll);
+        gl.uniform1f(uArmAngleLoc, currentArmAngle);
+        gl.uniform1f(uIntroLoc, introProg);
+        gl.uniform1f(uTitleCenterLoc, titleCenterVal);
+        gl.uniform1f(uTimeLoc, now * 0.001);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+        rafId = requestAnimationFrame(renderHero);
+      }
+
+      function startHeroLoop() {
+        if (glReady && heroVisible && !document.hidden && !reducedMotion && !rafId) {
+          lastNow = performance.now();
+          rafId = requestAnimationFrame(renderHero);
+        }
+      }
+
+      if (!reducedMotion) {
+        try {
+          gl = canvas.getContext("webgl", { alpha: false, antialias: false });
+        } catch (_) { gl = null; }
+        if (gl) {
+          const vs = compileShader(gl.VERTEX_SHADER, VS_SRC);
+          const fs = compileShader(gl.FRAGMENT_SHADER, FS_SRC);
+          const prog = vs && fs ? gl.createProgram() : null;
+          if (prog) {
+            gl.attachShader(prog, vs);
+            gl.attachShader(prog, fs);
+            gl.linkProgram(prog);
+            if (gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+              gl.useProgram(prog);
+              const buf = gl.createBuffer();
+              gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+              gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+              const aPos = gl.getAttribLocation(prog, "aPos");
+              gl.enableVertexAttribArray(aPos);
+              gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+              uResLoc = gl.getUniformLocation(prog, "uRes");
+              uLensLoc = gl.getUniformLocation(prog, "uLens");
+              uRadiusLoc = gl.getUniformLocation(prog, "uRadius");
+              uAngleLoc = gl.getUniformLocation(prog, "uAngle");
+              uRpmNormLoc = gl.getUniformLocation(prog, "uRpmNorm");
+              uXrayMixLoc = gl.getUniformLocation(prog, "uXrayMix");
+              uScrollLoc = gl.getUniformLocation(prog, "uScroll");
+              uArmAngleLoc = gl.getUniformLocation(prog, "uArmAngle");
+              uIntroLoc = gl.getUniformLocation(prog, "uIntro");
+              uTitleCenterLoc = gl.getUniformLocation(prog, "uTitleCenter");
+              uTimeLoc = gl.getUniformLocation(prog, "uTime");
+
+              gl.uniform1i(gl.getUniformLocation(prog, "uOuter"), 0);
+              gl.uniform1i(gl.getUniformLocation(prog, "uSchematic"), 1);
+              gl.uniform1i(gl.getUniformLocation(prog, "uArmOuter"), 2);
+              gl.uniform1i(gl.getUniformLocation(prog, "uArmCad"), 3);
+
+              Promise.all([
+                loadTexture("./assets/sonora-hero-topdown-clean.jpg", 0),
+                loadTexture("./assets/sonora-hero-schematic-clean.jpg", 1),
+                loadTexture("./assets/sonora-tonearm-outer.png", 2),
+                loadTexture("./assets/sonora-tonearm-cad.png", 3)
+              ]).then(() => {
+                glReady = true;
+                introStart = performance.now();
+                introProg = 0;
+                curLens.x = -0.22;
+                curLens.y = 0.08;
+                hero.classList.add("gl-ready");
+                startHeroLoop();
+              }).catch(() => hero.classList.add("no-gl"));
+            } else {
+              hero.classList.add("no-gl");
+            }
+          } else {
+            hero.classList.add("no-gl");
+          }
+        } else {
+          hero.classList.add("no-gl");
+        }
+      } else {
+        hero.classList.add("no-gl");
+      }
+
+      function isPointerOnDiskOrArm(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(rect.width, 1);
+        const h = Math.max(rect.height, 1);
+        const screenAspect = w / h;
+        const imgAspect = 1376 / 768;
+        const nx = (clientX - rect.left) / w;
+        const ny = 1 - (clientY - rect.top) / h;
+
+        // Convert screen UV to cover-fitted image UV
+        const scaleX = screenAspect > imgAspect ? 1 : screenAspect / imgAspect;
+        const scaleY = screenAspect > imgAspect ? imgAspect / screenAspect : 1;
+        const u = (nx - 0.5) * scaleX + 0.5;
+        const v = (ny - 0.5) * scaleY + 0.5;
+
+        const onArm = u > 0.73 && u < 0.88 && v > 0.08 && v < 0.94;
+        const distSpindle = Math.hypot((u - 0.5) * imgAspect, v - 0.5);
+        const onDisk = distSpindle < 0.422;
+        return onDisk || onArm;
+      }
+
+      canvas.addEventListener("pointermove", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const aspect = rect.width / Math.max(rect.height, 1);
+        tgtLens.x = ((e.clientX - rect.left) / rect.width - 0.5) * aspect;
+        tgtLens.y = 0.5 - (e.clientY - rect.top) / rect.height;
+        pointerActive = true;
+        if (finePointer && !reducedMotion && isPointerOnDiskOrArm(e.clientX, e.clientY)) {
+          reticleLabel.textContent = armCued ? "PARK" : "CUE";
+        }
+      });
+      canvas.addEventListener("pointerdown", () => { pointerDown = true; });
+      canvas.addEventListener("click", (e) => {
+        if (isPointerOnDiskOrArm(e.clientX, e.clientY)) toggleArm();
+      });
+      window.addEventListener("pointerup", () => { pointerDown = false; });
+
+      const heroObserver = new IntersectionObserver((entries) => {
+        heroInViewport = entries[0].isIntersecting;
+        heroVisible = heroInViewport && !irisFullyOpen;
+        if (heroVisible) startHeroLoop();
+        else if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      }, { threshold: 0.05 });
+      heroObserver.observe(hero);
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden && rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        else startHeroLoop();
+      });
+
+      /* ---------------------------------------------------------
+         BAND 3: STICKY 3D HARDWARE ARC + ARCHITECTURAL CALLOUT PINS
+      --------------------------------------------------------- */
+      const SUBSYSTEMS = [
+        {
+          eye: "01 / SIGNAL CHAIN",
+          title: "ABEC-9 Ceramic Gimbal",
+          desc: "Dual-axis ceramic hybrid bearings in a machined 6061-T6 yoke keep tracking error below 0.008° to the inner groove.",
+          callouts: [["01 // TRACKING", "0.008° MAX ERROR"], ["02 // BEARING", "ABEC-9 Si3N4"], ["03 // CHASSIS", "6061-T6 YOKE"]]
+        },
+        {
+          eye: "02 / MASS COUPLING",
+          title: "C11000 Copper Stabilizer",
+          desc: "680 g of solid C11000 copper paired with an EPDM decoupler ring flattens warped pressings and damps platter ringing.",
+          callouts: [["01 // MASS", "680G SOLID"], ["02 // ALLOY", "C11000 COPPER"], ["03 // DAMPING", "-18 dB FLUTTER"]]
+        },
+        {
+          eye: "03 / QUARTZ LOCK",
+          title: "4096-Pulse Optical Encoder",
+          desc: "A quartz optical wheel reads platter speed 4,096 times per revolution, holding closed-loop direct-drive lock at 0.015% WRMS.",
+          callouts: [["01 // RESOLUTION", "4096 PPR"], ["02 // STABILITY", "0.015% WRMS"], ["03 // TORQUE", "4.2 KG·CM"]]
+        },
+        {
+          eye: "04 / TUBE STAGE",
+          title: "Class-A Tube Phono Stage",
+          desc: "Balanced dual-triode phono stage behind 6 mm smoked borosilicate glass, switchable between 62 dB MC and 42 dB MM gain.",
+          callouts: [["01 // MC / MM GAIN", "62 dB / 42 dB"], ["02 // TOPOLOGY", "DUAL-TRIODE"], ["03 // WINDOW", "6MM BOROSILICATE"]]
+        }
+      ];
+
+      const stageTrack = document.getElementById("stageTrack");
+      const stagePin = stageTrack.querySelector(".stage-pin");
+      const engPin = document.getElementById("engineering");
+      const engBgImg = document.getElementById("engBgImg");
+      const engEye = document.getElementById("engEye");
+      const engTitle = document.getElementById("engTitle");
+      const engDesc = document.getElementById("engDesc");
+      const arcCards = Array.from(document.querySelectorAll(".arc-card"));
+      const arcDots = Array.from(document.querySelectorAll(".arc-dot"));
+      const calloutPins = Array.from(document.querySelectorAll(".callout-pin"));
+      const heroTitleSpans = Array.from(document.querySelectorAll("#heroTitle .line > span"));
+      const hwDock = document.getElementById("hwDock");
+      const scrollCue = document.getElementById("scrollCue");
+
+      if (!reducedMotion) {
+        heroTitleSpans.forEach((span, idx) => {
+          const a = span.animate(
+            [{ transform: "translateY(110%)" }, { transform: "none" }],
+            { duration: 900, delay: 140 + idx * 90, easing: EASE_ENTER, fill: "both" }
+          );
+          a.onfinish = () => a.cancel();
+        });
+        [
+          [document.querySelector(".hero-mark"), 180],
+          [hwDock, 260],
+          [document.querySelector(".hero-sub"), 420],
+          [scrollCue, 680]
+        ].forEach(([el, delay]) => {
+          if (!el) return;
+          const a = el.animate(
+            [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
+            { duration: 520, delay, easing: EASE_ENTER, fill: "both" }
+          );
+          a.onfinish = () => a.cancel();
+        });
+      }
+
+      let activeIdx = 0;
+      let arcPos = 0;
+      let arcTarget = 0;
+      let manualOverrideUntil = 0;
+      let tiltX = 0;
+      let tiltY = 0;
+
+      let titleAnim = null;
+
+      function applySubsystemCopy(idx) {
+        if (idx === activeIdx) return;
+        activeIdx = idx;
+        const data = SUBSYSTEMS[idx];
+        arcCards.forEach((c, i) => c.classList.toggle("is-active", i === idx));
+        arcDots.forEach((d, i) => d.setAttribute("aria-pressed", String(i === idx)));
+
+        if (!reducedMotion) {
+          const sheen = arcCards[idx].querySelector(".arc-card-sheen");
+          if (sheen) sheen.animate([{ transform: "translateX(-115%)" }, { transform: "translateX(115%)" }], { duration: 760, easing: EASE_ENTER });
+
+          if (titleAnim) { try { titleAnim.cancel(); } catch (_) {} }
+          titleAnim = engTitle.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-105%)", opacity: 0 }], { duration: 180, easing: EASE_EXIT, fill: "forwards" });
+          titleAnim.onfinish = () => {
+            if (activeIdx !== idx) return;
+            engEye.textContent = data.eye;
+            engTitle.textContent = data.title;
+            engDesc.textContent = data.desc;
+            titleAnim = engTitle.animate([{ transform: "translateY(105%)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 360, easing: EASE_ENTER, fill: "both" });
+          };
+        } else {
+          engEye.textContent = data.eye;
+          engTitle.textContent = data.title;
+          engDesc.textContent = data.desc;
+        }
+
+        calloutPins.forEach((pin, i) => {
+          pin.classList.remove("is-drawn");
+          const [k, v] = data.callouts[i];
+          pin.querySelector(".callout-k").textContent = k;
+          pin.querySelector(".callout-v").textContent = v;
+          void pin.offsetWidth;
+          pin.classList.add("is-drawn");
+        });
+      }
+
+      const IRIS_SPLIT = 0.327;
+      const ARC_END = 0.673;
+
+      function jumpToSubsystem(idx) {
+        manualOverrideUntil = performance.now() + 1800;
+        arcTarget = idx;
+        applySubsystemCopy(idx);
+        const pinH = stagePin.offsetHeight || window.innerHeight || 1;
+        const totalTravel = Math.max(1, stageTrack.offsetHeight - pinH);
+        const irisTravel = totalTravel * IRIS_SPLIT;
+        const arcTravel = totalTravel * (ARC_END - IRIS_SPLIT);
+        const nextY = stageTrack.offsetTop + irisTravel + (idx / 3) * arcTravel;
+        if (reducedMotion) {
+          window.scrollTo(0, nextY);
+        } else {
+          targetScrollY = nextY;
+          wheelActive = true;
+        }
+      }
+
+      arcCards.forEach((c, idx) => c.addEventListener("click", () => jumpToSubsystem(idx)));
+      arcDots.forEach((d, idx) => d.addEventListener("click", () => jumpToSubsystem(idx)));
+
+      engPin.addEventListener("pointermove", (e) => {
+        if (reducedMotion) return;
+        const nx = e.clientX / (window.innerWidth || 1) - 0.5;
+        const ny = e.clientY / (window.innerHeight || 1) - 0.5;
+        tiltX = nx * 12;
+        tiltY = -ny * 12;
+        engBgImg.style.transform = `translate3d(${(-nx * 14).toFixed(1)}px, ${(-ny * 10).toFixed(1)}px, 0) scale(1.05)`;
+      });
+      engPin.addEventListener("mouseleave", () => {
+        tiltX = 0;
+        tiltY = 0;
+        engBgImg.style.transform = "scale(1.04)";
+      });
+
+      /* ---------------------------------------------------------
+         Continuous Scroll-Scrubbed Choreography (Hero -> Iris -> 3D Arc)
+      --------------------------------------------------------- */
+      const heroUi = document.querySelector(".hero-ui");
+      const heroTitle = document.getElementById("heroTitle");
+      const reserveStage = document.getElementById("reserveStage");
+      const reserveBg = document.getElementById("reserveBg");
+      const reserveForm = document.getElementById("reserveForm");
+      const plateSheen = document.getElementById("plateSheen");
+      const plateStamp = document.getElementById("plateStamp");
+      const formStatus = document.getElementById("formStatus");
+      const finishBtns = Array.from(document.querySelectorAll(".finish-btn"));
+
+      function smoothstep01(x) {
+        const t = Math.max(0, Math.min(1, x));
+        return t * t * (3 - 2 * t);
+      }
+
+      const titleLoadStart = performance.now();
+
+      function cubicInOut(t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      }
+
+      function updateHeroTitlePose(irisProg, tNow) {
+        if (!heroTitle) return;
+        const vw = window.innerWidth || 1;
+        const vh = window.innerHeight || 1;
+        if (vw <= 680) {
+          heroTitle.style.transform = "";
+          heroTitle.style.opacity = irisProg > 0 ? String(Math.max(0, 1 - smoothstep01(irisProg / 0.38) * 1.15).toFixed(3)) : "";
+          titleCenterVal = 0;
+          return;
+        }
+        const w = heroTitle.offsetWidth;
+        const h = heroTitle.offsetHeight;
+        const marginLeft = Math.min(42, Math.max(18, vw * 0.026));
+        const marginBottom = Math.min(120, Math.max(88, vh * 0.12));
+
+        // Vertical rest pose (-90deg around center) anchored at left rail
+        const cx0 = marginLeft + h * 0.5;
+        const cy0 = vh - marginBottom - w * 0.5;
+
+        // Automatic load choreography: reveal vertically first (0..1250ms), then rotate & move to center (1250..2400ms)
+        const rawLoad = Math.max(0, Math.min(1, ((tNow || performance.now()) - titleLoadStart - 1250) / 1150));
+        const loadMoveT = reducedMotion ? 1 : cubicInOut(rawLoad);
+        if (!armAutoCued && loadMoveT >= 1) {
+          armAutoCued = true;
+          if (!armCued) setArmCued(true);
+        }
+        const moveT = Math.max(loadMoveT, smoothstep01(irisProg / 0.22));
+
+        const angle = -90 * (1 - moveT);
+        const cx = cx0 + (vw * 0.5 - cx0) * moveT;
+        const cy = cy0 + (vh * 0.5 - cy0) * moveT;
+
+        const fadeT = smoothstep01((irisProg - 0.15) / 0.55);
+        const titleScale = (1 + moveT * 0.08) + fadeT * 0.07;
+        const titleOpacity = 1 - fadeT;
+        titleCenterVal = moveT * (1 - smoothstep01((irisProg - 0.10) / 0.45));
+
+        heroTitle.style.opacity = titleOpacity.toFixed(3);
+        heroTitle.style.transform = `translate3d(${(cx - w * 0.5).toFixed(2)}px, ${(cy - h * 0.5).toFixed(2)}px, 0) rotate(${angle.toFixed(2)}deg) scale(${titleScale.toFixed(4)})`;
+      }
+
+      updateHeroTitlePose(0, titleLoadStart);
+      window.addEventListener("resize", () => {
+        if (reducedMotion) updateHeroTitlePose(0, performance.now());
+      });
+
+      let targetScrollY = window.scrollY;
+      let smoothY = window.scrollY;
+      let wheelActive = false;
+      let lastScrollNow = performance.now();
+
+      if (!reducedMotion) {
+        // Frame-rate-independent smooth wheel scroll (prevents 100px wheel steps & DOM/shader desync)
+        window.addEventListener("wheel", (e) => {
+          if (e.ctrlKey) return;
+          e.preventDefault();
+          const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+          const delta = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY;
+          targetScrollY = Math.max(0, Math.min(maxScroll, targetScrollY + delta));
+          wheelActive = true;
+        }, { passive: false });
+
+        window.addEventListener("scroll", () => {
+          if (!wheelActive) {
+            targetScrollY = window.scrollY;
+          }
+        }, { passive: true });
+
+        window.addEventListener("touchstart", () => { wheelActive = false; }, { passive: true });
+        window.addEventListener("keydown", (e) => {
+          if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End", " "].includes(e.key)) {
+            wheelActive = false;
+          }
+        }, { passive: true });
+
+        function tickScroll(now) {
+          const tNow = now || performance.now();
+          const dt = Math.min(0.05, Math.max(0.001, (tNow - lastScrollNow) * 0.001));
+          lastScrollNow = tNow;
+          const scrollAlpha = 1 - Math.exp(-9.5 * dt);
+          const arcAlpha = 1 - Math.exp(-10.0 * dt);
+
+          if (wheelActive) {
+            smoothY += (targetScrollY - smoothY) * scrollAlpha;
+            if (Math.abs(targetScrollY - smoothY) < 0.25) {
+              smoothY = targetScrollY;
+              wheelActive = false;
+            }
+            window.scrollTo(0, smoothY);
+          } else {
+            smoothY += (window.scrollY - smoothY) * scrollAlpha;
+            targetScrollY = window.scrollY;
+          }
+
+          const vh = window.innerHeight || 1;
+          const vw = window.innerWidth || 1;
+          const pinH = stagePin.offsetHeight || vh;
+
+          const totalTravel = Math.max(1, stageTrack.offsetHeight - pinH);
+          const stageProg = Math.max(0, Math.min(1, smoothY / totalTravel));
+
+          // 1. Hero Title Vertical-to-Center Choreography (on load) + Clear (15% -> 70% of iris) + Platter Iris Portal (18% -> 100%)
+          const irisProg = Math.max(0, Math.min(1, stageProg / IRIS_SPLIT));
+          heroScroll = smoothstep01(irisProg);
+
+          updateHeroTitlePose(irisProg, tNow);
+
+          const textClear = smoothstep01(irisProg / 0.38);
+          hwDock.style.opacity = String(Math.max(0, 1 - textClear * 1.15).toFixed(3));
+          hwDock.style.transform = `translate3d(0, ${(-textClear * 24).toFixed(1)}px, 0)`;
+          scrollCue.style.opacity = String(Math.max(0, 1 - smoothstep01(irisProg * 2.6)).toFixed(3));
+
+          const portalEase = smoothstep01((irisProg - 0.18) / 0.82);
+          if (portalEase >= 0.995) {
+            engPin.style.clipPath = "none";
+            engPin.style.pointerEvents = "auto";
+            if (!irisFullyOpen) {
+              irisFullyOpen = true;
+              heroVisible = false;
+              if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+            }
+          } else {
+            engPin.style.clipPath = `circle(${(portalEase * 85).toFixed(2)}% at 50% 50%)`;
+            engPin.style.pointerEvents = portalEase > 0.7 ? "auto" : "none";
+            if (irisFullyOpen) {
+              irisFullyOpen = false;
+              heroVisible = heroInViewport;
+              startHeroLoop();
+            }
+          }
+
+          // 2. 3D Hardware Arc driven by middle stage scroll (IRIS_SPLIT -> ARC_END)
+          const arcProg = smoothstep01((stageProg - IRIS_SPLIT) / (ARC_END - IRIS_SPLIT));
+          if (performance.now() > manualOverrideUntil) {
+            arcTarget = arcProg * 3;
+          }
+          arcPos += (arcTarget - arcPos) * arcAlpha;
+
+          // 3. Sec 2 -> Sec 3: 3D Z-Depth Recede while .eng-pin is STILL pinned + Split-Gate Vault Unmask
+          const resRect = reserveStage.getBoundingClientRect();
+          const resEase = smoothstep01((vh - resRect.top) / (vh * 0.85));
+
+          if (resEase > 0.005) {
+            const pitch = resEase * 9;
+            const recedeScale = 1 - resEase * 0.09;
+            engPin.style.transform = `perspective(1200px) rotateX(${pitch.toFixed(2)}deg) scale(${recedeScale.toFixed(4)})`;
+            engPin.style.opacity = String((1 - resEase * 0.65).toFixed(3));
+          } else {
+            engPin.style.transform = "";
+            engPin.style.opacity = "1";
+          }
+
+          if (resEase >= 0.995) {
+            reserveStage.style.clipPath = "none";
+            reserveForm.style.transform = "none";
+          } else {
+            const gateInset = (1 - resEase) * 30;
+            reserveStage.style.clipPath = `inset(${gateInset.toFixed(2)}% 0 ${gateInset.toFixed(2)}% 0)`;
+            reserveForm.style.transform = `translate3d(0, ${((1 - resEase) * 38).toFixed(1)}px, 0) scale(${(0.96 + resEase * 0.04).toFixed(4)})`;
+          }
+
+          const nearest = Math.max(0, Math.min(3, Math.round(arcPos)));
+          applySubsystemCopy(nearest);
+
+          const spacing = Math.min(vw * 0.28, 360);
+          arcCards.forEach((card, i) => {
+            const off = i - arcPos;
+            const tx = off * spacing;
+            const tz = -Math.abs(off) * 140;
+            const ry = Math.max(-28, Math.min(28, off * -18)) + (i === nearest ? tiltX * 0.7 : 0);
+            const rx = i === nearest ? tiltY * 0.7 : 0;
+            const sc = Math.max(0.70, 1 - Math.abs(off) * 0.16);
+            const op = Math.max(0.18, 1 - Math.abs(off) * 0.42);
+            card.style.zIndex = String(10 - Math.round(Math.abs(off) * 2));
+            card.style.opacity = op.toFixed(3);
+            card.style.transform = `translate3d(${tx.toFixed(1)}px, 0, ${tz.toFixed(1)}px) rotateY(${ry.toFixed(2)}deg) rotateX(${rx.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+          });
+
+          requestAnimationFrame(tickScroll);
+        }
+        requestAnimationFrame(tickScroll);
+      }
+
+      /* ---------------------------------------------------------
+         Scroll Reveals + Reservation Form
+      --------------------------------------------------------- */
+      const revealEls = Array.from(document.querySelectorAll(".reveal"));
+      const revObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-in");
+            revObserver.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.14 });
+      revealEls.forEach((el) => revObserver.observe(el));
+
+      reserveStage.addEventListener("pointermove", (e) => {
+        if (reducedMotion) return;
+        const r = reserveStage.getBoundingClientRect();
+        const nx = (e.clientX - r.left) / r.width - 0.5;
+        const ny = (e.clientY - r.top) / r.height - 0.5;
+        reserveBg.style.transform = `translate3d(${(-nx * 14).toFixed(1)}px, ${(-ny * 10).toFixed(1)}px, 0) scale(1.05)`;
+      });
+      reserveStage.addEventListener("mouseleave", () => {
+        reserveBg.style.transform = "scale(1.04)";
+      });
+
+      finishBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const fin = btn.getAttribute("data-finish") || "black";
+          reserveStage.setAttribute("data-finish", fin);
+          plateStamp.textContent = fin === "copper" ? "BRUSHED COPPER" : "ANODIZED BLACK";
+          finishBtns.forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+          if (!reducedMotion) {
+            plateSheen.animate([{ transform: "translateX(-115%)" }, { transform: "translateX(115%)" }], { duration: 720, easing: EASE_ENTER });
+          }
+        });
+      });
+
+      reserveForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        reserveForm.classList.add("is-stamped");
+        plateStamp.textContent = "REQUEST LOGGED";
+        formStatus.textContent = "Allocation logged — pricing & batch dates sent ahead of release.";
+        if (!reducedMotion) {
+          plateSheen.animate([{ transform: "translateX(-115%)" }, { transform: "translateX(115%)" }], { duration: 820, easing: EASE_ENTER });
+          formStatus.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: EASE_ENTER, fill: "both" });
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
